@@ -1,0 +1,73 @@
+ Create or replace database orders
+
+ create or replace table orders_raw(
+order_id int,
+customer string,
+amount number,
+created_at timestamp
+ );
+
+  create or replace table orders_processed(
+order_id int,
+customer string,
+amount number,
+created_at timestamp,
+processed_at timestamp
+ );
+
+ create or replace stream orders_stream on table orders_raw;
+
+ show streams;
+
+ 
+ CREATE OR REPLACE TASK process_new_orders
+  WAREHOUSE = compute_wh
+  SCHEDULE = 'USING CRON * * * * * UTC'
+WHEN 
+  SYSTEM$STREAM_HAS_DATA('orders_stream')
+AS
+INSERT INTO orders_processed 
+SELECT 
+  order_id,
+  customer,
+  amount,
+  created_at,
+  CURRENT_TIMESTAMP AS processed_at
+FROM orders_stream;
+
+show tasks;
+
+alter task process_new_orders resume;
+
+insert into orders_raw( order_id,
+  customer,
+  amount,
+  created_at) values
+  (1,'Alice', 150, current_timestamp),
+    (2,'Bob', 200, current_timestamp);
+
+select SYSTEM$STREAM_HAS_DATA('orders_stream') as has_data;
+
+select * from orders_stream;
+
+execute task process_new_orders;
+
+select * from orders_processed;
+
+insert into orders_raw( order_id,
+  customer,
+  amount,
+  created_at) values
+  (3,'Charlie', 150, current_timestamp),
+    (4,'John', 200, current_timestamp);
+
+    select * from orders_processed;
+
+    insert into orders_raw( order_id,
+  customer,
+  amount,
+  created_at) values
+  (4,'Jane', 150, current_timestamp),
+    (5,'Mike', 200, current_timestamp);
+
+    select * from orders_processed;
